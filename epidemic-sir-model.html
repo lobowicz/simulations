@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Epidemic Spread Simulator - SIR Model</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
+    :root {
+      --bg: #0b0f0c;
+      --bg-2: #0e1410;
+      --panel: #121a14;
+      --panel-2: #0f1511;
+      --line: #243127;
+      --line-strong: #2f3d2d;
+      --text: #e7efe2;
+      --muted: #96a391;
+      --accent: #8fbf4a;
+      --accent-2: #5f8d4e;
+      --warning: #d3a84f;
+      --danger: #c26b4a;
+      --info: #6aa3a1;
+      --signal: #a6b56e;
+      --glow: rgba(143, 191, 74, 0.22);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(143,191,74,0.08), transparent 45%),
+        radial-gradient(circle at 80% 0%, rgba(106,163,161,0.08), transparent 40%),
+        linear-gradient(180deg, var(--bg) 0%, #0a0e0b 100%);
+      color: var(--text);
+      padding: 24px;
+      font-family: "Rajdhani", "Share Tech Mono", system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(transparent 0 31px, rgba(255,255,255,0.03) 31px 32px),
+        linear-gradient(90deg, transparent 0 31px, rgba(255,255,255,0.03) 31px 32px);
+      background-size: 32px 32px;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+    .header { text-align: center; margin-bottom: 18px; }
+    .kicker { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3em; margin-bottom: 8px; }
+    .header h1 { font-size: 2rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); }
+    .header p { color: var(--muted); font-size: 0.95rem; }
+    .main-grid { display: grid; grid-template-columns: 1fr 290px; gap: 18px; }
+    .canvas-container,
+    .chart-container {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: 12px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), 0 18px 30px rgba(0,0,0,0.5);
+    }
+    canvas { width: 100%; border-radius: 10px; display: block; background: #0a0f0b; border: 1px solid var(--line); }
+    .legend { display: flex; gap: 16px; justify-content: center; margin: 12px 0; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 10px var(--glow); }
+    .legend-text { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 8px; padding: 12px; border: 1px solid var(--line); text-align: center; }
+    .stat-label { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
+    .stat-value { font-weight: 700; font-size: 1.25rem; font-family: "Share Tech Mono", monospace; }
+    .panel { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 12px; padding: 16px; border: 1px solid var(--line); margin-bottom: 12px; }
+    .panel-title { color: var(--text); font-weight: 600; font-size: 0.85rem; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.18em; }
+    .control-group { margin-bottom: 14px; }
+    .control-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .control-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .control-value { font-weight: 600; font-size: 0.85rem; font-family: "Share Tech Mono", monospace; }
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      appearance: none;
+      cursor: pointer;
+      background: linear-gradient(90deg, var(--track, var(--accent)) 0%, var(--line) 75%);
+      border: 1px solid var(--line);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text);
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--glow);
+      border: 1px solid var(--line-strong);
+    }
+    .btn-row { display: flex; gap: 8px; }
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      transition: transform 0.1s, box-shadow 0.2s;
+      background: linear-gradient(180deg, #2a3b24, #1b251a);
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 0 12px rgba(143,191,74,0.2); }
+    .btn-play { border-color: #355235; }
+    .btn-pause { border-color: #4a3a1d; }
+    .btn-reset { border-color: #34413a; }
+    .r0-display { background: var(--panel-2); border-radius: 8px; padding: 12px; margin-top: 12px; text-align: center; border: 1px solid var(--line); }
+    .r0-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
+    .r0-value { color: var(--warning); font-weight: 700; font-size: 1.6rem; font-family: "Share Tech Mono", monospace; }
+    .r0-desc { color: var(--muted); font-size: 0.72rem; margin-top: 4px; }
+    .info-panel { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 12px; padding: 16px; border: 1px solid var(--line); margin-top: 16px; }
+    .concepts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .concept { padding: 12px; background: var(--panel-2); border-radius: 8px; text-align: center; border: 1px solid var(--line); }
+    .concept-icon { font-size: 1.1rem; margin-bottom: 6px; color: var(--accent); }
+    .concept-title { font-weight: 600; font-size: 0.8rem; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .concept-desc { color: var(--muted); font-size: 0.72rem; }
+    .speed-control { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .speed-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .speed-btn { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .speed-btn.active { border: 1px solid var(--accent); box-shadow: 0 0 10px var(--glow); }
+    @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } .concepts { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="kicker">Simulation / Epidemiology</div>
+      <h1>Epidemic Spread Simulator</h1>
+      <p>Visualize the SIR model: Susceptible → Infected → Recovered</p>
+    </div>
+
+    <div class="main-grid">
+      <div>
+        <div class="canvas-container">
+          <canvas id="simCanvas" width="600" height="350"></canvas>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background: var(--info);"></div><span class="legend-text">Susceptible</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background: var(--danger);"></div><span class="legend-text">Infected</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background: var(--accent);"></div><span class="legend-text">Recovered</span></div>
+        </div>
+        <div class="chart-container">
+          <canvas id="chartCanvas" width="600" height="150"></canvas>
+        </div>
+        <div class="stat-grid" style="margin-top: 12px;">
+          <div class="stat-box">
+            <div class="stat-label">Susceptible</div>
+            <div class="stat-value" id="sCount" style="color: var(--info);">200</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Infected</div>
+            <div class="stat-value" id="iCount" style="color: var(--danger);">1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Recovered</div>
+            <div class="stat-value" id="rCount" style="color: var(--accent);">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel">
+          <div class="panel-title">Parameters</div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Transmission Rate (β)</span>
+              <span class="control-value" id="betaVal" style="color: var(--danger);">0.30</span>
+            </div>
+            <input type="range" id="betaSlider" min="0.05" max="0.8" step="0.01" value="0.3" style="--track: var(--danger);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Recovery Rate (γ)</span>
+              <span class="control-value" id="gammaVal" style="color: var(--accent);">0.10</span>
+            </div>
+            <input type="range" id="gammaSlider" min="0.01" max="0.3" step="0.01" value="0.1" style="--track: var(--accent);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Population</span>
+              <span class="control-value" id="popVal" style="color: var(--info);">200</span>
+            </div>
+            <input type="range" id="popSlider" min="50" max="500" step="10" value="200" style="--track: var(--info);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Social Distancing</span>
+              <span class="control-value" id="distVal" style="color: var(--signal);">0%</span>
+            </div>
+            <input type="range" id="distSlider" min="0" max="80" step="5" value="0" style="--track: var(--signal);">
+          </div>
+          <div class="r0-display">
+            <div class="r0-label">Basic Reproduction Number (R₀)</div>
+            <div class="r0-value" id="r0Value">3.00</div>
+            <div class="r0-desc" id="r0Desc">Epidemic will spread</div>
+          </div>
+        </div>
+
+        <div class="speed-control">
+          <span class="speed-label">Speed:</span>
+          <button class="speed-btn active" data-speed="1">1x</button>
+          <button class="speed-btn" data-speed="2">2x</button>
+          <button class="speed-btn" data-speed="3">3x</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-play" id="playBtn">▶ Start</button>
+          <button class="btn btn-reset" id="resetBtn">↺ Reset</button>
+        </div>
+
+        <div class="panel" style="margin-top: 12px;">
+          <div class="panel-title">Day <span id="dayCount">0</span></div>
+          <div style="color: var(--muted); font-size: 0.8rem;">
+            <div style="margin-bottom: 4px;">Peak Infections: <span id="peakInf" style="color: var(--danger); font-weight: 600;">0</span></div>
+            <div>Total Infected: <span id="totalInf" style="color: var(--warning); font-weight: 600;">0%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-panel">
+      <div class="panel-title">SIR Model Concepts</div>
+      <div class="concepts">
+        <div class="concept">
+          <div class="concept-icon">S</div>
+          <div class="concept-title" style="color: var(--info);">Susceptible (S)</div>
+          <div class="concept-desc">Can catch the disease. Decreases as people get infected.</div>
+        </div>
+        <div class="concept">
+          <div class="concept-icon">I</div>
+          <div class="concept-title" style="color: var(--danger);">Infected (I)</div>
+          <div class="concept-desc">Currently sick and contagious. Can spread to susceptible.</div>
+        </div>
+        <div class="concept">
+          <div class="concept-icon">R</div>
+          <div class="concept-title" style="color: var(--accent);">Recovered (R)</div>
+          <div class="concept-desc">Immune after recovery. Cannot get infected again.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const simCanvas = document.getElementById('simCanvas');
+    const simCtx = simCanvas.getContext('2d');
+    const chartCanvas = document.getElementById('chartCanvas');
+    const chartCtx = chartCanvas.getContext('2d');
+    const W = 600, H = 350, CW = 600, CH = 150;
+
+    let population = 200;
+    let beta = 0.3;  // transmission rate
+    let gamma = 0.1; // recovery rate
+    let socialDist = 0;
+    let speed = 1;
+    let isRunning = false;
+    let intervalId = null;
+    let day = 0;
+    let peakInfected = 0;
+    let totalEverInfected = 0;
+
+    let people = [];
+    let history = [];
+
+    function initPeople() {
+      people = [];
+      for (let i = 0; i < population; i++) {
+        people.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 2,
+          vy: (Math.random() - 0.5) * 2,
+          state: 'S', // S, I, R
+          infectedDay: 0
+        });
+      }
+      // Start with 1 infected
+      people[0].state = 'I';
+      people[0].infectedDay = 0;
+      
+      history = [];
+      day = 0;
+      peakInfected = 1;
+      totalEverInfected = 1;
+    }
+
+    function updateR0() {
+      const r0 = (beta / gamma) * (1 - socialDist / 100);
+      document.getElementById('r0Value').textContent = r0.toFixed(2);
+      const desc = document.getElementById('r0Desc');
+      if (r0 > 1) {
+        desc.textContent = 'Epidemic will spread';
+        desc.style.color = '#c26b4a';
+      } else if (r0 === 1) {
+        desc.textContent = 'Endemic equilibrium';
+        desc.style.color = '#d3a84f';
+      } else {
+        desc.textContent = 'Epidemic will die out';
+        desc.style.color = '#8fbf4a';
+      }
+    }
+
+    function update() {
+      const moveScale = 1 - socialDist / 100;
+      
+      // Move people
+      people.forEach(p => {
+        p.x += p.vx * moveScale;
+        p.y += p.vy * moveScale;
+        
+        // Bounce off walls
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+        p.x = Math.max(0, Math.min(W, p.x));
+        p.y = Math.max(0, Math.min(H, p.y));
+        
+        // Random direction change
+        if (Math.random() < 0.02) {
+          p.vx = (Math.random() - 0.5) * 2;
+          p.vy = (Math.random() - 0.5) * 2;
+        }
+      });
+
+      // Infection spread
+      const infected = people.filter(p => p.state === 'I');
+      const susceptible = people.filter(p => p.state === 'S');
+
+      infected.forEach(inf => {
+        susceptible.forEach(sus => {
+          const dx = inf.x - sus.x;
+          const dy = inf.y - sus.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          
+          if (dist < 15 && Math.random() < beta * (1 - socialDist / 100)) {
+            sus.state = 'I';
+            sus.infectedDay = day;
+            totalEverInfected++;
+          }
+        });
+      });
+
+      // Recovery
+      infected.forEach(inf => {
+        if (Math.random() < gamma) {
+          inf.state = 'R';
+        }
+      });
+
+      // Update stats
+      const sCount = people.filter(p => p.state === 'S').length;
+      const iCount = people.filter(p => p.state === 'I').length;
+      const rCount = people.filter(p => p.state === 'R').length;
+
+      if (iCount > peakInfected) peakInfected = iCount;
+
+      document.getElementById('sCount').textContent = sCount;
+      document.getElementById('iCount').textContent = iCount;
+      document.getElementById('rCount').textContent = rCount;
+      document.getElementById('dayCount').textContent = day;
+      document.getElementById('peakInf').textContent = peakInfected;
+      document.getElementById('totalInf').textContent = ((totalEverInfected / population) * 100).toFixed(1) + '%';
+
+      // Record history
+      history.push({ s: sCount, i: iCount, r: rCount });
+      if (history.length > 300) history.shift();
+
+      day++;
+    }
+
+    function drawSim() {
+      simCtx.fillStyle = '#0a0f0b';
+      simCtx.fillRect(0, 0, W, H);
+
+      // Grid
+      simCtx.strokeStyle = '#1f2a22';
+      simCtx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        simCtx.beginPath(); simCtx.moveTo(x, 0); simCtx.lineTo(x, H); simCtx.stroke();
+      }
+      for (let y = 0; y < H; y += 40) {
+        simCtx.beginPath(); simCtx.moveTo(0, y); simCtx.lineTo(W, y); simCtx.stroke();
+      }
+
+      // Draw people
+      people.forEach(p => {
+        const color = p.state === 'S' ? '#6aa3a1' : p.state === 'I' ? '#c26b4a' : '#8fbf4a';
+        const radius = p.state === 'I' ? 6 : 5;
+
+        // Glow for infected
+        if (p.state === 'I') {
+          const glow = simCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 15);
+          glow.addColorStop(0, 'rgba(239, 68, 68, 0.3)');
+          glow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          simCtx.fillStyle = glow;
+          simCtx.beginPath();
+          simCtx.arc(p.x, p.y, 15, 0, Math.PI * 2);
+          simCtx.fill();
+        }
+
+        simCtx.beginPath();
+        simCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        simCtx.fillStyle = color;
+        simCtx.fill();
+        simCtx.strokeStyle = 'rgba(255,255,255,0.3)';
+        simCtx.lineWidth = 1;
+        simCtx.stroke();
+      });
+    }
+
+    function drawChart() {
+      chartCtx.fillStyle = '#0a0f0b';
+      chartCtx.fillRect(0, 0, CW, CH);
+
+      if (history.length < 2) return;
+
+      const maxY = population;
+      const scaleX = CW / 300;
+      const scaleY = CH / maxY;
+
+      // Draw each line
+      ['s', 'i', 'r'].forEach((key, idx) => {
+        const colors = ['#6aa3a1', '#c26b4a', '#8fbf4a'];
+        chartCtx.strokeStyle = colors[idx];
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        
+        history.forEach((h, i) => {
+          const x = i * scaleX;
+          const y = CH - h[key] * scaleY;
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        });
+        chartCtx.stroke();
+      });
+
+      // Herd immunity threshold line
+      const r0 = beta / gamma * (1 - socialDist / 100);
+      if (r0 > 1) {
+        const herdThreshold = 1 - 1 / r0;
+        const herdY = CH - herdThreshold * population * scaleY;
+        chartCtx.strokeStyle = '#d3a84f';
+        chartCtx.lineWidth = 1;
+        chartCtx.setLineDash([5, 5]);
+        chartCtx.beginPath();
+        chartCtx.moveTo(0, herdY);
+        chartCtx.lineTo(CW, herdY);
+        chartCtx.stroke();
+        chartCtx.setLineDash([]);
+        chartCtx.fillStyle = '#d3a84f';
+        chartCtx.font = '10px Arial';
+        chartCtx.fillText('Herd immunity', CW - 70, herdY - 5);
+      }
+    }
+
+    function animate() {
+      if (!isRunning) return;
+      for (let i = 0; i < speed; i++) update();
+      drawSim();
+      drawChart();
+      requestAnimationFrame(animate);
+    }
+
+    function toggleRun() {
+      isRunning = !isRunning;
+      const btn = document.getElementById('playBtn');
+      btn.textContent = isRunning ? '⏸ Pause' : '▶ Start';
+      btn.className = isRunning ? 'btn btn-pause' : 'btn btn-play';
+      if (isRunning) animate();
+    }
+
+    function reset() {
+      isRunning = false;
+      document.getElementById('playBtn').textContent = '▶ Start';
+      document.getElementById('playBtn').className = 'btn btn-play';
+      initPeople();
+      drawSim();
+      drawChart();
+      document.getElementById('sCount').textContent = population - 1;
+      document.getElementById('iCount').textContent = 1;
+      document.getElementById('rCount').textContent = 0;
+      document.getElementById('dayCount').textContent = 0;
+      document.getElementById('peakInf').textContent = 1;
+      document.getElementById('totalInf').textContent = ((1 / population) * 100).toFixed(1) + '%';
+    }
+
+    // Event listeners
+    document.getElementById('playBtn').addEventListener('click', toggleRun);
+    document.getElementById('resetBtn').addEventListener('click', reset);
+
+    document.getElementById('betaSlider').addEventListener('input', e => {
+      beta = Number(e.target.value);
+      document.getElementById('betaVal').textContent = beta.toFixed(2);
+      updateR0();
+    });
+
+    document.getElementById('gammaSlider').addEventListener('input', e => {
+      gamma = Number(e.target.value);
+      document.getElementById('gammaVal').textContent = gamma.toFixed(2);
+      updateR0();
+    });
+
+    document.getElementById('popSlider').addEventListener('input', e => {
+      population = Number(e.target.value);
+      document.getElementById('popVal').textContent = population;
+      reset();
+    });
+
+    document.getElementById('distSlider').addEventListener('input', e => {
+      socialDist = Number(e.target.value);
+      document.getElementById('distVal').textContent = socialDist + '%';
+      updateR0();
+    });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        speed = Number(btn.dataset.speed);
+      });
+    });
+
+    // Initialize
+    updateR0();
+    reset();
+  </script>
+</body>
+</html>

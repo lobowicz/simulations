@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Natural Selection Simulator - Evolution in Action</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
+    :root {
+      --bg: #0b0f0c;
+      --bg-2: #0e1410;
+      --panel: #121a14;
+      --panel-2: #0f1511;
+      --line: #243127;
+      --line-strong: #2f3d2d;
+      --text: #e7efe2;
+      --muted: #96a391;
+      --accent: #8fbf4a;
+      --accent-2: #5f8d4e;
+      --warning: #d3a84f;
+      --danger: #c26b4a;
+      --info: #6aa3a1;
+      --signal: #a6b56e;
+      --glow: rgba(143, 191, 74, 0.22);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(143,191,74,0.08), transparent 45%),
+        radial-gradient(circle at 80% 0%, rgba(106,163,161,0.08), transparent 40%),
+        linear-gradient(180deg, var(--bg) 0%, #0a0e0b 100%);
+      color: var(--text);
+      padding: 24px;
+      font-family: "Rajdhani", "Share Tech Mono", system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(transparent 0 31px, rgba(255,255,255,0.03) 31px 32px),
+        linear-gradient(90deg, transparent 0 31px, rgba(255,255,255,0.03) 31px 32px);
+      background-size: 32px 32px;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+    .header { text-align: center; margin-bottom: 18px; }
+    .kicker { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3em; margin-bottom: 8px; }
+    .header h1 { font-size: 2rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); }
+    .header p { color: var(--muted); font-size: 0.95rem; }
+    .main-grid { display: grid; grid-template-columns: 1fr 270px; gap: 18px; }
+    .canvas-container { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 12px; padding: 6px; border: 1px solid var(--line); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), 0 18px 30px rgba(0,0,0,0.5); margin-bottom: 12px; }
+    canvas { width: 100%; border-radius: 10px; display: block; background: #0a0f0b; border: 1px solid var(--line); }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .btn {
+      padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line-strong);
+      color: var(--text); font-weight: 600; cursor: pointer; font-size: 0.85rem;
+      text-transform: uppercase; letter-spacing: 0.16em; transition: transform 0.1s, box-shadow 0.2s;
+      background: linear-gradient(180deg, #2a3b24, #1b251a);
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 0 12px rgba(143,191,74,0.2); }
+    .btn-play { border-color: #355235; }
+    .btn-pause { border-color: #4a3a1d; }
+    .btn-reset { border-color: #34413a; }
+    .speed-control { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--line); }
+    .speed-label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .speed-btn { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .speed-btn.active { border: 1px solid var(--accent); box-shadow: 0 0 10px var(--glow); }
+    .panel { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 12px; padding: 16px; border: 1px solid var(--line); margin-bottom: 12px; }
+    .panel-title { color: var(--text); font-weight: 600; font-size: 0.85rem; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.18em; }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-value { font-weight: 700; font-size: 1.2rem; font-family: "Share Tech Mono", monospace; }
+    .trait-section { margin-bottom: 12px; }
+    .trait-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .trait-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .trait-value { font-weight: 600; font-size: 0.85rem; font-family: "Share Tech Mono", monospace; }
+    .trait-bar { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+    .trait-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+    .info-text { color: var(--muted); font-size: 0.75rem; line-height: 1.6; }
+    .info-text p { margin-bottom: 6px; display: flex; align-items: flex-start; gap: 6px; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 10px var(--glow); }
+    .legend-creature { width: 16px; height: 10px; border-radius: 50%; border: 1px solid var(--line); }
+    .legend-text { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="kicker">Simulation / Evolution</div>
+      <h1>Natural Selection Simulator</h1>
+      <p>Watch creatures evolve speed, size, and senses over generations</p>
+    </div>
+
+    <div class="main-grid">
+      <div>
+        <div class="canvas-container">
+          <canvas id="canvas" width="650" height="420"></canvas>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-play" id="playBtn">▶ Start</button>
+          <button class="btn btn-reset" id="resetBtn">↺ Reset</button>
+          <div class="speed-control">
+            <span class="speed-label">Speed:</span>
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="3">3x</button>
+          </div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background: var(--accent);"></div><span class="legend-text">Food</span></div>
+          <div class="legend-item"><div class="legend-creature" style="background: #9c6a3c;"></div><span class="legend-text">Slow</span></div>
+          <div class="legend-item"><div class="legend-creature" style="background: #c5a45c;"></div><span class="legend-text">Fast</span></div>
+          <div class="legend-item"><div style="width: 24px; height: 24px; border: 2px dashed rgba(143,191,74,0.35); border-radius: 50%;"></div><span class="legend-text">Sense range</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel">
+          <div class="stat-row">
+            <span class="panel-title" style="margin: 0;">Generation</span>
+            <span class="stat-value" id="generation" style="color: var(--warning); font-size: 1.8rem;">1</span>
+          </div>
+          <div class="stat-row" style="margin-top: 12px;">
+            <span class="stat-label">Population</span>
+            <span class="stat-value" id="population" style="color: var(--accent);">20</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Food Available</span>
+            <span class="stat-value" id="foodCount" style="color: var(--accent);">30</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Average Traits</div>
+          <div class="trait-section">
+            <div class="trait-header">
+              <span class="trait-label">Speed</span>
+              <span class="trait-value" id="avgSpeed" style="color: var(--danger);">5.00</span>
+            </div>
+            <div class="trait-bar"><div class="trait-fill" id="speedBar" style="width: 50%; background: var(--danger);"></div></div>
+          </div>
+          <div class="trait-section">
+            <div class="trait-header">
+              <span class="trait-label">Size</span>
+              <span class="trait-value" id="avgSize" style="color: var(--info);">5.00</span>
+            </div>
+            <div class="trait-bar"><div class="trait-fill" id="sizeBar" style="width: 50%; background: var(--info);"></div></div>
+          </div>
+          <div class="trait-section">
+            <div class="trait-header">
+              <span class="trait-label">Sense</span>
+              <span class="trait-value" id="avgSense" style="color: var(--signal);">5.00</span>
+            </div>
+            <div class="trait-bar"><div class="trait-fill" id="senseBar" style="width: 50%; background: var(--signal);"></div></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Darwin's Rules</div>
+          <div class="info-text">
+            <p>Creatures need <span style="color: var(--accent);">food</span> to survive</p>
+            <p><span style="color: var(--danger);">Speed</span> catches food but costs energy</p>
+            <p><span style="color: var(--info);">Size</span> increases eating range</p>
+            <p><span style="color: var(--signal);">Sense</span> detects nearby food</p>
+            <p>Survivors reproduce with <span style="color: var(--warning);">mutations</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const W = 650, H = 420;
+    const FOOD_COUNT = 30, INIT_POP = 20;
+    const ENERGY_TO_REPRODUCE = 150, ENERGY_DECAY = 0.15;
+
+    let creatures = [], food = [], generation = 1;
+    let isRunning = false, speed = 1, intervalId = null;
+
+    function createCreature(x, y, spd, sz, sense, energy = 100) {
+      return {
+        x: x ?? Math.random() * W,
+        y: y ?? Math.random() * H,
+        speed: Math.max(1, Math.min(10, spd ?? 3 + Math.random() * 4)),
+        size: Math.max(2, Math.min(10, sz ?? 3 + Math.random() * 4)),
+        sense: Math.max(1, Math.min(10, sense ?? 3 + Math.random() * 4)),
+        energy,
+        angle: Math.random() * Math.PI * 2,
+        age: 0
+      };
+    }
+
+    function createFood() {
+      return {
+        x: 20 + Math.random() * (W - 40),
+        y: 20 + Math.random() * (H - 40),
+        energy: 30 + Math.random() * 20
+      };
+    }
+
+    function init() {
+      creatures = Array.from({ length: INIT_POP }, () => createCreature());
+      food = Array.from({ length: FOOD_COUNT }, () => createFood());
+      generation = 1;
+      updateStats();
+    }
+
+    function update() {
+      const babies = [];
+
+      creatures.forEach(c => {
+        // Energy cost based on traits
+        const cost = (c.speed * 0.1 + c.size * 0.05) * ENERGY_DECAY;
+        c.energy -= cost;
+        c.age++;
+
+        // Find food using sense
+        const senseRadius = c.sense * 30;
+        let nearest = null, nearestDist = Infinity;
+        food.forEach(f => {
+          const dx = f.x - c.x, dy = f.y - c.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < senseRadius && dist < nearestDist) {
+            nearestDist = dist;
+            nearest = f;
+          }
+        });
+
+        // Move toward food or wander
+        if (nearest) {
+          c.angle = Math.atan2(nearest.y - c.y, nearest.x - c.x);
+        } else {
+          c.angle += (Math.random() - 0.5) * 0.5;
+        }
+
+        c.x += Math.cos(c.angle) * c.speed * 0.8;
+        c.y += Math.sin(c.angle) * c.speed * 0.8;
+
+        // Boundary collision
+        if (c.x < 0) { c.x = 0; c.angle = Math.PI - c.angle; }
+        if (c.x > W) { c.x = W; c.angle = Math.PI - c.angle; }
+        if (c.y < 0) { c.y = 0; c.angle = -c.angle; }
+        if (c.y > H) { c.y = H; c.angle = -c.angle; }
+
+        // Eat food
+        const eatRadius = c.size * 2 + 5;
+        food = food.filter(f => {
+          const dx = f.x - c.x, dy = f.y - c.y;
+          if (Math.sqrt(dx * dx + dy * dy) < eatRadius) {
+            c.energy += f.energy;
+            return false;
+          }
+          return true;
+        });
+
+        // Reproduce
+        if (c.energy >= ENERGY_TO_REPRODUCE) {
+          c.energy /= 2;
+          const mut = () => (Math.random() - 0.5) * 1.5;
+          babies.push(createCreature(
+            c.x + (Math.random() - 0.5) * 20,
+            c.y + (Math.random() - 0.5) * 20,
+            c.speed + mut(),
+            c.size + mut(),
+            c.sense + mut(),
+            c.energy
+          ));
+        }
+      });
+
+      // Remove dead, add babies
+      creatures = creatures.filter(c => c.energy > 0).concat(babies);
+
+      // Replenish food
+      while (food.length < FOOD_COUNT) food.push(createFood());
+
+      // Check extinction
+      if (creatures.length === 0) {
+        creatures = Array.from({ length: INIT_POP }, () => createCreature());
+        generation++;
+      }
+
+      updateStats();
+    }
+
+    function draw() {
+      // Background
+      ctx.fillStyle = '#0a0f0b';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = '#1f2a22';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Food
+      food.forEach(f => {
+        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 8);
+        grad.addColorStop(0, '#8fbf4a');
+        grad.addColorStop(1, '#5f8d4e');
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 5 + f.energy / 20, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+      });
+
+      // Creatures
+      creatures.forEach(c => {
+        // Sense range
+        ctx.strokeStyle = `rgba(99, 102, 241, ${Math.min(0.3, c.sense / 30)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.sense * 30, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Body color based on speed
+        const hue = Math.round((c.speed / 10) * 50 + 10);
+        const sat = 70 + (c.size / 10) * 30;
+        const light = 40 + (c.energy / 200) * 30;
+
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+
+        const bs = c.size * 2 + 4;
+        
+        // Body
+        const grad = ctx.createRadialGradient(-bs/4, -bs/4, 0, 0, 0, bs);
+        grad.addColorStop(0, `hsl(${hue}, ${sat}%, ${light + 20}%)`);
+        grad.addColorStop(1, `hsl(${hue}, ${sat}%, ${light}%)`);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, bs, bs * 0.7, 0, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Head direction
+        ctx.beginPath();
+        ctx.moveTo(bs * 0.8, 0);
+        ctx.lineTo(bs * 0.5, -bs * 0.3);
+        ctx.lineTo(bs * 0.5, bs * 0.3);
+        ctx.closePath();
+        ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light - 10}%)`;
+        ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = '#e7efe2';
+        ctx.beginPath();
+        ctx.arc(bs * 0.3, -bs * 0.2, bs * 0.15, 0, Math.PI * 2);
+        ctx.arc(bs * 0.3, bs * 0.2, bs * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0a0f0b';
+        ctx.beginPath();
+        ctx.arc(bs * 0.35, -bs * 0.2, bs * 0.08, 0, Math.PI * 2);
+        ctx.arc(bs * 0.35, bs * 0.2, bs * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Energy bar
+        const bw = bs * 2;
+        ctx.fillStyle = '#2f3d2d';
+        ctx.fillRect(c.x - bw/2, c.y - bs - 10, bw, 4);
+        ctx.fillStyle = c.energy > 100 ? '#8fbf4a' : c.energy > 50 ? '#d3a84f' : '#c26b4a';
+        ctx.fillRect(c.x - bw/2, c.y - bs - 10, Math.min(1, c.energy / 200) * bw, 4);
+      });
+
+      requestAnimationFrame(draw);
+    }
+
+    function updateStats() {
+      const n = creatures.length || 1;
+      const avgSpeed = creatures.reduce((s, c) => s + c.speed, 0) / n;
+      const avgSize = creatures.reduce((s, c) => s + c.size, 0) / n;
+      const avgSense = creatures.reduce((s, c) => s + c.sense, 0) / n;
+
+      document.getElementById('generation').textContent = generation;
+      document.getElementById('population').textContent = creatures.length;
+      document.getElementById('foodCount').textContent = food.length;
+      document.getElementById('avgSpeed').textContent = avgSpeed.toFixed(2);
+      document.getElementById('avgSize').textContent = avgSize.toFixed(2);
+      document.getElementById('avgSense').textContent = avgSense.toFixed(2);
+      document.getElementById('speedBar').style.width = (avgSpeed / 10 * 100) + '%';
+      document.getElementById('sizeBar').style.width = (avgSize / 10 * 100) + '%';
+      document.getElementById('senseBar').style.width = (avgSense / 10 * 100) + '%';
+    }
+
+    function toggleRun() {
+      isRunning = !isRunning;
+      const btn = document.getElementById('playBtn');
+      btn.textContent = isRunning ? '⏸ Pause' : '▶ Start';
+      btn.className = isRunning ? 'btn btn-pause' : 'btn btn-play';
+      if (isRunning) {
+        intervalId = setInterval(update, 50 / speed);
+      } else {
+        clearInterval(intervalId);
+      }
+    }
+
+    function setSpeed(s) {
+      speed = s;
+      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`[data-speed="${s}"]`).classList.add('active');
+      if (isRunning) {
+        clearInterval(intervalId);
+        intervalId = setInterval(update, 50 / speed);
+      }
+    }
+
+    function reset() {
+      isRunning = false;
+      clearInterval(intervalId);
+      document.getElementById('playBtn').textContent = '▶ Start';
+      document.getElementById('playBtn').className = 'btn btn-play';
+      init();
+    }
+
+    document.getElementById('playBtn').addEventListener('click', toggleRun);
+    document.getElementById('resetBtn').addEventListener('click', reset);
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => setSpeed(Number(btn.dataset.speed)));
+    });
+
+    init();
+    draw();
+  </script>
+</body>
+</html>

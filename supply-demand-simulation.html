@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Supply & Demand - Economics Simulation</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
+    :root {
+      --bg: #0b0f0c;
+      --bg-2: #0e1410;
+      --panel: #121a14;
+      --panel-2: #0f1511;
+      --line: #243127;
+      --line-strong: #2f3d2d;
+      --text: #e7efe2;
+      --muted: #96a391;
+      --accent: #8fbf4a;
+      --accent-2: #5f8d4e;
+      --warning: #d3a84f;
+      --danger: #c26b4a;
+      --info: #6aa3a1;
+      --signal: #a6b56e;
+      --glow: rgba(143, 191, 74, 0.22);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(143,191,74,0.08), transparent 45%),
+        radial-gradient(circle at 80% 0%, rgba(106,163,161,0.08), transparent 40%),
+        linear-gradient(180deg, var(--bg) 0%, #0a0e0b 100%);
+      color: var(--text);
+      padding: 24px;
+      font-family: "Rajdhani", "Share Tech Mono", system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(transparent 0 31px, rgba(255,255,255,0.03) 31px 32px),
+        linear-gradient(90deg, transparent 0 31px, rgba(255,255,255,0.03) 31px 32px);
+      background-size: 32px 32px;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+    .header { text-align: center; margin-bottom: 18px; }
+    .kicker { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3em; margin-bottom: 8px; }
+    .header h1 { font-size: 2rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); }
+    .header p { color: var(--muted); font-size: 0.95rem; }
+    .main-grid { display: grid; grid-template-columns: 1fr 290px; gap: 18px; }
+    .canvas-container {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: 12px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), 0 18px 30px rgba(0,0,0,0.5);
+      margin-bottom: 12px;
+    }
+    canvas { width: 100%; border-radius: 10px; display: block; background: #0a0f0b; border: 1px solid var(--line); }
+    .legend { display: flex; gap: 18px; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-line { width: 26px; height: 3px; border-radius: 2px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 10px var(--glow); }
+    .legend-text { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stat-box { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 8px; padding: 12px; border: 1px solid var(--line); text-align: center; }
+    .stat-label { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
+    .stat-value { font-weight: 700; font-size: 1.25rem; font-family: "Share Tech Mono", monospace; }
+    .panel { background: linear-gradient(180deg, var(--panel), var(--panel-2)); border-radius: 12px; padding: 16px; border: 1px solid var(--line); margin-bottom: 12px; }
+    .panel-title { font-weight: 600; font-size: 0.85rem; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--text); }
+    .control-group { margin-bottom: 14px; }
+    .control-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .control-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .control-value { font-weight: 600; font-size: 0.85rem; font-family: "Share Tech Mono", monospace; }
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      appearance: none;
+      cursor: pointer;
+      background: linear-gradient(90deg, var(--track, var(--accent)) 0%, var(--line) 75%);
+      border: 1px solid var(--line);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text);
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--glow);
+      border: 1px solid var(--line-strong);
+    }
+    input[type="checkbox"] { accent-color: var(--accent); }
+    .checkbox-row { display: flex; gap: 8px; margin-top: 12px; }
+    .checkbox-label { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel-2); border-radius: 6px; color: var(--text); cursor: pointer; font-size: 0.75rem; flex: 1; justify-content: center; border: 1px solid var(--line); text-transform: uppercase; letter-spacing: 0.08em; }
+    .btn {
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+      width: 100%;
+      background: linear-gradient(180deg, #2a3b24, #1b251a);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      transition: transform 0.1s, box-shadow 0.2s;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 0 12px rgba(143,191,74,0.2); }
+    @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="kicker">Simulation / Economics</div>
+      <h1>Supply &amp; Demand</h1>
+      <p>Explore market equilibrium, elasticity, and government interventions</p>
+    </div>
+
+    <div class="main-grid">
+      <div>
+        <div class="canvas-container">
+          <canvas id="canvas" width="500" height="450"></canvas>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-line" style="background: var(--danger);"></div><span class="legend-text">Demand</span></div>
+          <div class="legend-item"><div class="legend-line" style="background: var(--info);"></div><span class="legend-text">Supply</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background: var(--warning);"></div><span class="legend-text">Equilibrium</span></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-label">Equilibrium Price</div>
+            <div class="stat-value" id="eqPrice" style="color: var(--warning);">$50</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Equilibrium Qty</div>
+            <div class="stat-value" id="eqQty" style="color: var(--accent);">50</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Market Status</div>
+            <div class="stat-value" id="status" style="color: var(--accent); font-size: 0.9rem;">✓ Balanced</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel">
+          <div class="panel-title" style="color: var(--danger);">Demand</div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Shift Curve</span>
+              <span class="control-value" id="demandShiftVal" style="color: var(--danger);">0</span>
+            </div>
+            <input type="range" id="demandShift" min="-30" max="30" value="0" style="--track: var(--danger);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Elasticity</span>
+              <span class="control-value" id="demandElasticityVal" style="color: var(--danger);">1.0</span>
+            </div>
+            <input type="range" id="demandElasticity" min="0.3" max="2" step="0.1" value="1" style="--track: var(--danger);">
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title" style="color: var(--info);">Supply</div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Shift Curve</span>
+              <span class="control-value" id="supplyShiftVal" style="color: var(--info);">0</span>
+            </div>
+            <input type="range" id="supplyShift" min="-30" max="30" value="0" style="--track: var(--info);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Elasticity</span>
+              <span class="control-value" id="supplyElasticityVal" style="color: var(--info);">1.0</span>
+            </div>
+            <input type="range" id="supplyElasticity" min="0.3" max="2" step="0.1" value="1" style="--track: var(--info);">
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title" style="color: var(--signal);">Government</div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Tax (shifts supply up)</span>
+              <span class="control-value" id="taxVal" style="color: var(--signal);">$0</span>
+            </div>
+            <input type="range" id="tax" min="0" max="30" value="0" style="--track: var(--signal);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Price Floor (minimum)</span>
+              <span class="control-value" id="floorVal" style="color: var(--warning);">$0</span>
+            </div>
+            <input type="range" id="priceFloor" min="0" max="80" value="0" style="--track: var(--warning);">
+          </div>
+          <div class="control-group">
+            <div class="control-header">
+              <span class="control-label">Price Ceiling (maximum)</span>
+              <span class="control-value" id="ceilingVal" style="color: var(--danger);">$100</span>
+            </div>
+            <input type="range" id="priceCeiling" min="20" max="100" value="100" style="--track: var(--danger);">
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="showSurplus" checked> Surplus Areas
+          </label>
+        </div>
+
+        <button class="btn" id="resetBtn" style="margin-top: 12px;">↺ Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const W = 500, H = 450;
+    const MARGIN = 50;
+    const GRAPH_W = W - MARGIN * 2;
+    const GRAPH_H = H - MARGIN * 2;
+
+    let demandShift = 0, supplyShift = 0;
+    let demandElasticity = 1, supplyElasticity = 1;
+    let tax = 0, priceFloor = 0, priceCeiling = 100;
+    let showSurplus = true;
+
+    function demandFn(q) {
+      return Math.max(0, 90 - q * 0.8 * demandElasticity + demandShift);
+    }
+
+    function supplyFn(q) {
+      return Math.max(0, 10 + q * 0.7 * supplyElasticity + supplyShift + tax);
+    }
+
+    function findEquilibrium() {
+      for (let q = 0; q <= 100; q += 0.5) {
+        if (supplyFn(q) >= demandFn(q)) {
+          return { quantity: q, price: (demandFn(q) + supplyFn(q)) / 2 };
+        }
+      }
+      return { quantity: 50, price: 50 };
+    }
+
+    function toCanvasX(q) { return MARGIN + (q / 100) * GRAPH_W; }
+    function toCanvasY(p) { return MARGIN + GRAPH_H - (p / 100) * GRAPH_H; }
+
+    function draw() {
+      ctx.fillStyle = '#0a0f0b';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = '#1f2a22';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 10; i++) {
+        const x = MARGIN + (i / 10) * GRAPH_W;
+        const y = MARGIN + (i / 10) * GRAPH_H;
+        ctx.beginPath();
+        ctx.moveTo(x, MARGIN); ctx.lineTo(x, MARGIN + GRAPH_H);
+        ctx.moveTo(MARGIN, y); ctx.lineTo(MARGIN + GRAPH_W, y);
+        ctx.stroke();
+      }
+
+      // Axes
+      ctx.strokeStyle = '#2f3d2d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(MARGIN, MARGIN);
+      ctx.lineTo(MARGIN, MARGIN + GRAPH_H);
+      ctx.lineTo(MARGIN + GRAPH_W, MARGIN + GRAPH_H);
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = '#96a391';
+      ctx.font = '12px "Share Tech Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Quantity', MARGIN + GRAPH_W / 2, H - 10);
+      ctx.save();
+      ctx.translate(15, MARGIN + GRAPH_H / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('Price', 0, 0);
+      ctx.restore();
+
+      // Axis numbers
+      ctx.font = '10px "Share Tech Mono", monospace';
+      for (let i = 0; i <= 100; i += 20) {
+        ctx.textAlign = 'center';
+        ctx.fillText(i, toCanvasX(i), MARGIN + GRAPH_H + 15);
+        ctx.textAlign = 'right';
+        ctx.fillText('$' + i, MARGIN - 8, toCanvasY(i) + 4);
+      }
+
+      const eq = findEquilibrium();
+
+      // Consumer & Producer Surplus
+      if (showSurplus) {
+        // Consumer surplus (green)
+        ctx.fillStyle = 'rgba(143, 191, 74, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(MARGIN, toCanvasY(demandFn(0)));
+        for (let q = 0; q <= eq.quantity; q += 2) {
+          ctx.lineTo(toCanvasX(q), toCanvasY(demandFn(q)));
+        }
+        ctx.lineTo(toCanvasX(eq.quantity), toCanvasY(eq.price));
+        ctx.lineTo(MARGIN, toCanvasY(eq.price));
+        ctx.closePath();
+        ctx.fill();
+
+        // Producer surplus (blue)
+        ctx.fillStyle = 'rgba(106, 163, 161, 0.2)';
+        ctx.beginPath();
+        ctx.moveTo(MARGIN, toCanvasY(supplyFn(0)));
+        for (let q = 0; q <= eq.quantity; q += 2) {
+          ctx.lineTo(toCanvasX(q), toCanvasY(supplyFn(q)));
+        }
+        ctx.lineTo(toCanvasX(eq.quantity), toCanvasY(eq.price));
+        ctx.lineTo(MARGIN, toCanvasY(eq.price));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Price floor
+      if (priceFloor > 0) {
+        const y = toCanvasY(priceFloor);
+        ctx.strokeStyle = '#d3a84f';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 4]);
+        ctx.beginPath();
+        ctx.moveTo(MARGIN, y);
+        ctx.lineTo(MARGIN + GRAPH_W, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#d3a84f';
+        ctx.font = '11px "Share Tech Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('Price Floor', MARGIN + GRAPH_W - 5, y - 5);
+      }
+
+      // Price ceiling
+      if (priceCeiling < 100) {
+        const y = toCanvasY(priceCeiling);
+        ctx.strokeStyle = '#c26b4a';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 4]);
+        ctx.beginPath();
+        ctx.moveTo(MARGIN, y);
+        ctx.lineTo(MARGIN + GRAPH_W, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#c26b4a';
+        ctx.font = '11px "Share Tech Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('Price Ceiling', MARGIN + GRAPH_W - 5, y + 15);
+      }
+
+      // Demand curve
+      ctx.strokeStyle = '#c26b4a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let q = 0; q <= 100; q += 2) {
+        const x = toCanvasX(q), y = toCanvasY(demandFn(q));
+        if (q === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Supply curve
+      ctx.strokeStyle = '#6aa3a1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let q = 0; q <= 100; q += 2) {
+        const x = toCanvasX(q), y = toCanvasY(supplyFn(q));
+        if (q === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Equilibrium point
+      const eqX = toCanvasX(eq.quantity);
+      const eqY = toCanvasY(eq.price);
+
+      ctx.strokeStyle = '#2f3d2d';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(eqX, eqY);
+      ctx.lineTo(eqX, MARGIN + GRAPH_H);
+      ctx.moveTo(eqX, eqY);
+      ctx.lineTo(MARGIN, eqY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(eqX, eqY, 10, 0, Math.PI * 2);
+      ctx.fillStyle = '#d3a84f';
+      ctx.fill();
+      ctx.strokeStyle = '#e7efe2';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Update stats
+      document.getElementById('eqPrice').textContent = '$' + eq.price.toFixed(0);
+      document.getElementById('eqQty').textContent = eq.quantity.toFixed(0);
+
+      // Market status
+      const statusEl = document.getElementById('status');
+      if (priceCeiling < eq.price) {
+        statusEl.textContent = 'Shortage';
+        statusEl.style.color = '#c26b4a';
+      } else if (priceFloor > eq.price) {
+        statusEl.textContent = 'Surplus';
+        statusEl.style.color = '#d3a84f';
+      } else {
+        statusEl.textContent = 'Balanced';
+        statusEl.style.color = '#8fbf4a';
+      }
+    }
+
+    function bindSlider(id, updateFn, displayId, prefix = '', suffix = '') {
+      const slider = document.getElementById(id);
+      const display = document.getElementById(displayId);
+      slider.addEventListener('input', () => {
+        const val = Number(slider.value);
+        updateFn(val);
+        display.textContent = prefix + (Number.isInteger(val) ? val : val.toFixed(1)) + suffix;
+        draw();
+      });
+    }
+
+    bindSlider('demandShift', v => demandShift = v, 'demandShiftVal', '', '');
+    bindSlider('demandElasticity', v => demandElasticity = v, 'demandElasticityVal');
+    bindSlider('supplyShift', v => supplyShift = v, 'supplyShiftVal', '', '');
+    bindSlider('supplyElasticity', v => supplyElasticity = v, 'supplyElasticityVal');
+    bindSlider('tax', v => tax = v, 'taxVal', '$');
+    bindSlider('priceFloor', v => priceFloor = v, 'floorVal', '$');
+    bindSlider('priceCeiling', v => priceCeiling = v, 'ceilingVal', '$');
+
+    document.getElementById('showSurplus').addEventListener('change', e => {
+      showSurplus = e.target.checked;
+      draw();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      demandShift = supplyShift = tax = priceFloor = 0;
+      demandElasticity = supplyElasticity = 1;
+      priceCeiling = 100;
+      document.getElementById('demandShift').value = 0;
+      document.getElementById('supplyShift').value = 0;
+      document.getElementById('demandElasticity').value = 1;
+      document.getElementById('supplyElasticity').value = 1;
+      document.getElementById('tax').value = 0;
+      document.getElementById('priceFloor').value = 0;
+      document.getElementById('priceCeiling').value = 100;
+      document.getElementById('demandShiftVal').textContent = '0';
+      document.getElementById('supplyShiftVal').textContent = '0';
+      document.getElementById('demandElasticityVal').textContent = '1.0';
+      document.getElementById('supplyElasticityVal').textContent = '1.0';
+      document.getElementById('taxVal').textContent = '$0';
+      document.getElementById('floorVal').textContent = '$0';
+      document.getElementById('ceilingVal').textContent = '$100';
+      draw();
+    });
+
+    draw();
+  </script>
+</body>
+</html>

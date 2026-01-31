@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monte Carlo Area Estimation - Estimating π</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
+    :root {
+      --bg: #0b0f0c;
+      --bg-2: #0e1410;
+      --panel: #121a14;
+      --panel-2: #0f1511;
+      --line: #243127;
+      --line-strong: #2f3d2d;
+      --text: #e7efe2;
+      --muted: #96a391;
+      --accent: #8fbf4a;
+      --accent-2: #5f8d4e;
+      --warning: #d3a84f;
+      --danger: #c26b4a;
+      --info: #6aa3a1;
+      --signal: #a6b56e;
+      --glow: rgba(143, 191, 74, 0.22);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(143,191,74,0.08), transparent 45%),
+        radial-gradient(circle at 80% 0%, rgba(106,163,161,0.08), transparent 40%),
+        linear-gradient(180deg, var(--bg) 0%, #0a0e0b 100%);
+      color: var(--text);
+      padding: 24px;
+      font-family: "Rajdhani", "Share Tech Mono", system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(transparent 0 31px, rgba(255,255,255,0.03) 31px 32px),
+        linear-gradient(90deg, transparent 0 31px, rgba(255,255,255,0.03) 31px 32px);
+      background-size: 32px 32px;
+      opacity: 0.22;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+    .header { text-align: center; margin-bottom: 20px; }
+    .kicker { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.3em; margin-bottom: 8px; }
+    .header h1 { font-size: 2.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); }
+    .header p { color: var(--muted); font-size: 0.98rem; }
+    .main-content { display: grid; grid-template-columns: 1fr 290px; gap: 18px; margin-bottom: 18px; }
+    .canvas-container {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: 12px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), 0 18px 30px rgba(0,0,0,0.5);
+    }
+    canvas { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; background: #0a0f0b; border: 1px solid var(--line); }
+    .sidebar { display: flex; flex-direction: column; gap: 12px; }
+    .panel {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: 12px; padding: 16px; border: 1px solid var(--line);
+    }
+    .panel-title { color: var(--text); font-weight: 600; font-size: 0.85rem; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.18em; }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-value { color: var(--text); font-weight: 700; font-size: 1.1rem; font-family: "Share Tech Mono", monospace; }
+    .stat-value.highlight { color: var(--warning); font-size: 1.4rem; }
+    .stat-value.pi { color: var(--accent); }
+    .stat-value.error { color: var(--danger); }
+    .control-group { margin-bottom: 14px; }
+    .control-label { color: var(--muted); font-size: 0.78rem; margin-bottom: 8px; display: block; text-transform: uppercase; letter-spacing: 0.08em; }
+    select, input[type="range"] {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line);
+      background: var(--panel-2); color: var(--text); font-size: 0.9rem; cursor: pointer;
+    }
+    select { text-transform: uppercase; letter-spacing: 0.08em; }
+    input[type="range"] { padding: 0; height: 6px; appearance: none; background: linear-gradient(90deg, var(--track, var(--accent)) 0%, var(--line) 75%); }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: var(--text); cursor: pointer; box-shadow: 0 0 8px var(--glow); border: 1px solid var(--line-strong);
+    }
+    .range-value { text-align: right; color: var(--warning); font-family: "Share Tech Mono", monospace; margin-top: 4px; font-size: 0.8rem; }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      flex: 1; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--line-strong);
+      color: var(--text); font-weight: 600; cursor: pointer; font-size: 0.85rem;
+      text-transform: uppercase; letter-spacing: 0.16em; transition: transform 0.1s, box-shadow 0.2s;
+      background: linear-gradient(180deg, #2a3b24, #1b251a);
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 0 12px rgba(143,191,74,0.2); }
+    .btn-start { border-color: #355235; }
+    .btn-pause { border-color: #4a3a1d; }
+    .btn-reset { border-color: #34413a; }
+    .btn-drop { border-color: #2d4745; }
+    .formula-box {
+      background: var(--panel-2); border-radius: 8px; padding: 12px; margin-top: 12px;
+      text-align: center; border: 1px solid var(--line);
+    }
+    .formula { color: var(--info); font-family: "Share Tech Mono", monospace; font-size: 0.85rem; }
+    .legend { display: flex; gap: 16px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 10px var(--glow); }
+    .legend-text { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .info-panel {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border-radius: 12px; padding: 16px; border: 1px solid var(--line);
+    }
+    .info-panel h3 { color: var(--text); margin-bottom: 12px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.18em; }
+    .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .concept { padding: 12px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--line); }
+    .concept-title { color: var(--accent); font-weight: 600; font-size: 0.8rem; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+    .concept-desc { color: var(--muted); font-size: 0.76rem; }
+    @media (max-width: 768px) {
+      .main-content { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="kicker">Simulation / Stochastic</div>
+      <h1>Monte Carlo Area Estimation</h1>
+      <p>Estimate π by throwing random darts at a circle inscribed in a square</p>
+    </div>
+
+    <div class="main-content">
+      <div class="canvas-container">
+        <canvas id="canvas" width="500" height="500"></canvas>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel">
+          <div class="panel-title">Results</div>
+          <div class="stat-row">
+            <span class="stat-label">Points Inside</span>
+            <span class="stat-value" id="insideCount" style="color: var(--accent);">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Total Points</span>
+            <span class="stat-value" id="totalCount">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Hit Ratio</span>
+            <span class="stat-value" id="ratio">0.0000</span>
+          </div>
+          <div class="stat-row" style="padding-top: 12px; border-top: 1px solid var(--line); margin-top: 8px;">
+            <span class="stat-label">Estimated π</span>
+            <span class="stat-value highlight" id="estimatedPi">0.0000</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Actual π</span>
+            <span class="stat-value pi">3.14159...</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Error</span>
+            <span class="stat-value error" id="error">100%</span>
+          </div>
+          <div class="formula-box">
+            <div class="formula">π ≈ 4 × (inside / total)</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Controls</div>
+          <div class="control-group">
+            <label class="control-label">Shape</label>
+            <select id="shapeSelect">
+              <option value="circle">Circle (estimate π)</option>
+              <option value="ellipse">Ellipse</option>
+              <option value="triangle">Triangle</option>
+              <option value="star">Star</option>
+              <option value="heart">Heart</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label class="control-label">Drop Speed</label>
+            <input type="range" id="speedSlider" min="1" max="100" value="20" style="--track: var(--info);">
+            <div class="range-value"><span id="speedValue">20</span> pts/frame</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-start" id="startBtn">▶ Start</button>
+            <button class="btn btn-reset" id="resetBtn">↺ Reset</button>
+          </div>
+          <div class="btn-group" style="margin-top: 8px;">
+            <button class="btn btn-drop" id="drop100">+100</button>
+            <button class="btn btn-drop" id="drop1000">+1000</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-panel">
+      <h3>How Monte Carlo Works</h3>
+      <div class="concepts">
+        <div class="concept">
+          <div class="concept-title">Random Sampling</div>
+          <div class="concept-desc">Throw random points uniformly across the square bounding box</div>
+        </div>
+        <div class="concept">
+          <div class="concept-title">Hit Ratio</div>
+          <div class="concept-desc">Count how many land inside the shape vs total thrown</div>
+        </div>
+        <div class="concept">
+          <div class="concept-title">Area Estimation</div>
+          <div class="concept-desc">Area ≈ (hits/total) × bounding box area</div>
+        </div>
+        <div class="concept">
+          <div class="concept-title">Convergence</div>
+          <div class="concept-desc">More points → better estimate (Law of Large Numbers)</div>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background: var(--accent);"></div><span class="legend-text">Inside shape</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background: var(--danger);"></div><span class="legend-text">Outside shape</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const drop100Btn = document.getElementById('drop100');
+    const drop1000Btn = document.getElementById('drop1000');
+    const shapeSelect = document.getElementById('shapeSelect');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValue = document.getElementById('speedValue');
+
+    let points = [];
+    let insideCount = 0;
+    let isRunning = false;
+    let animationId = null;
+    let shape = 'circle';
+    let speed = 20;
+
+    const SIZE = 500;
+    const CENTER = SIZE / 2;
+    const RADIUS = SIZE * 0.45;
+
+    function isInsideShape(x, y) {
+      const nx = (x - CENTER) / RADIUS;
+      const ny = (y - CENTER) / RADIUS;
+      
+      switch (shape) {
+        case 'circle':
+          return nx * nx + ny * ny <= 1;
+        case 'ellipse':
+          return (nx * nx) / 1 + (ny * ny) / 0.5 <= 1;
+        case 'triangle':
+          const ty = ny + 0.8;
+          return ty >= 0 && ty <= 1.6 && Math.abs(nx) <= ty * 0.6;
+        case 'star':
+          const angle = Math.atan2(ny, nx);
+          const dist = Math.sqrt(nx * nx + ny * ny);
+          const starR = 0.5 + 0.5 * Math.cos(5 * angle);
+          return dist <= starR;
+        case 'heart':
+          const hx = nx * 1.2;
+          const hy = -ny * 1.2 + 0.3;
+          return Math.pow(hx * hx + hy * hy - 1, 3) - hx * hx * hy * hy * hy <= 0;
+        default:
+          return nx * nx + ny * ny <= 1;
+      }
+    }
+
+    function getTheoreticalArea() {
+      const boxArea = (RADIUS * 2) * (RADIUS * 2);
+      switch (shape) {
+        case 'circle': return Math.PI * RADIUS * RADIUS;
+        case 'ellipse': return Math.PI * RADIUS * RADIUS * Math.sqrt(0.5);
+        case 'triangle': return RADIUS * RADIUS * 0.96;
+        case 'star': return RADIUS * RADIUS * 1.5;
+        case 'heart': return RADIUS * RADIUS * 2.5;
+        default: return Math.PI * RADIUS * RADIUS;
+      }
+    }
+
+    function drawBackground() {
+      // Background
+      ctx.fillStyle = '#0a0f0b';
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      
+      // Grid
+      ctx.strokeStyle = '#1f2a22';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= SIZE; i += 50) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0); ctx.lineTo(i, SIZE);
+        ctx.moveTo(0, i); ctx.lineTo(SIZE, i);
+        ctx.stroke();
+      }
+      
+      // Bounding box
+      ctx.strokeStyle = '#2f3d2d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(CENTER - RADIUS, CENTER - RADIUS, RADIUS * 2, RADIUS * 2);
+      
+      // Shape
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.15)';
+      ctx.strokeStyle = '#6aa3a1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      
+      switch (shape) {
+        case 'circle':
+          ctx.arc(CENTER, CENTER, RADIUS, 0, Math.PI * 2);
+          break;
+        case 'ellipse':
+          ctx.ellipse(CENTER, CENTER, RADIUS, RADIUS * Math.sqrt(0.5), 0, 0, Math.PI * 2);
+          break;
+        case 'triangle':
+          ctx.moveTo(CENTER, CENTER - RADIUS * 0.8);
+          ctx.lineTo(CENTER + RADIUS * 0.96, CENTER + RADIUS * 0.8);
+          ctx.lineTo(CENTER - RADIUS * 0.96, CENTER + RADIUS * 0.8);
+          ctx.closePath();
+          break;
+        case 'star':
+          for (let i = 0; i < 10; i++) {
+            const angle = (i * Math.PI) / 5 - Math.PI / 2;
+            const r = i % 2 === 0 ? RADIUS : RADIUS * 0.5;
+            const x = CENTER + r * Math.cos(angle);
+            const y = CENTER + r * Math.sin(angle);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          break;
+        case 'heart':
+          for (let t = 0; t < Math.PI * 2; t += 0.01) {
+            const scale = RADIUS * 0.42;
+            const x = CENTER + scale * 16 * Math.pow(Math.sin(t), 3);
+            const y = CENTER - scale * (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+            if (t === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          break;
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawPoints() {
+      points.forEach(p => {
+        ctx.fillStyle = p.inside ? '#8fbf4a' : '#c26b4a';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function updateStats() {
+      const total = points.length;
+      const ratio = total > 0 ? insideCount / total : 0;
+      
+      document.getElementById('insideCount').textContent = insideCount.toLocaleString();
+      document.getElementById('totalCount').textContent = total.toLocaleString();
+      document.getElementById('ratio').textContent = ratio.toFixed(4);
+      
+      let estimatedPi, error;
+      if (shape === 'circle') {
+        estimatedPi = ratio * 4;
+        error = Math.abs(estimatedPi - Math.PI) / Math.PI * 100;
+        document.getElementById('estimatedPi').textContent = estimatedPi.toFixed(4);
+        document.getElementById('error').textContent = error.toFixed(3) + '%';
+      } else {
+        const estimatedArea = ratio * (RADIUS * 2) * (RADIUS * 2);
+        const theoretical = getTheoreticalArea();
+        document.getElementById('estimatedPi').textContent = estimatedArea.toFixed(0) + ' px²';
+        document.getElementById('error').textContent = (Math.abs(estimatedArea - theoretical) / theoretical * 100).toFixed(2) + '%';
+      }
+    }
+
+    function addPoints(count) {
+      for (let i = 0; i < count; i++) {
+        const x = CENTER - RADIUS + Math.random() * RADIUS * 2;
+        const y = CENTER - RADIUS + Math.random() * RADIUS * 2;
+        const inside = isInsideShape(x, y);
+        if (inside) insideCount++;
+        points.push({ x, y, inside });
+      }
+      updateStats();
+    }
+
+    function draw() {
+      drawBackground();
+      drawPoints();
+    }
+
+    function animate() {
+      if (!isRunning) return;
+      addPoints(speed);
+      draw();
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function toggleRun() {
+      isRunning = !isRunning;
+      startBtn.textContent = isRunning ? '⏸ Pause' : '▶ Start';
+      startBtn.className = isRunning ? 'btn btn-pause' : 'btn btn-start';
+      if (isRunning) animate();
+    }
+
+    function reset() {
+      isRunning = false;
+      cancelAnimationFrame(animationId);
+      points = [];
+      insideCount = 0;
+      startBtn.textContent = '▶ Start';
+      startBtn.className = 'btn btn-start';
+      updateStats();
+      draw();
+    }
+
+    startBtn.addEventListener('click', toggleRun);
+    resetBtn.addEventListener('click', reset);
+    drop100Btn.addEventListener('click', () => { addPoints(100); draw(); });
+    drop1000Btn.addEventListener('click', () => { addPoints(1000); draw(); });
+    shapeSelect.addEventListener('change', (e) => { shape = e.target.value; reset(); });
+    speedSlider.addEventListener('input', (e) => {
+      speed = Number(e.target.value);
+      speedValue.textContent = speed;
+    });
+
+    draw();
+    updateStats();
+  </script>
+</body>
+</html>
